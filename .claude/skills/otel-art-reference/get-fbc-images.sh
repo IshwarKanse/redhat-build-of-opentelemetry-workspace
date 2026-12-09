@@ -11,23 +11,39 @@ API="https://quay.io/api/v1/repository/redhat-user-workloads/ocp-art-tenant/art-
 
 # Quay pages the tag list. Request active tags only: expired entries from earlier builds keep the
 # same name as the live tag, so reading them could pick a stale digest for a floating tag.
+# Each rebuild adds commit-pinned tags (__c…, __g…) that stay active, so the full listing can
+# grow to thousands of entries.  In default (floating-tag) mode, filter per-page and stop after
+# 2 consecutive pages with no matches — floating tags are near the front.  In commit mode, use
+# server-side filtering (like:__g<sha>) so Quay returns only the relevant tags and paginate
+# until exhaustion.
 list_tags() {
-  local page=1 resp
+  local page=1 resp matched empty_streak=0
+  local tag_re filter
+  if [[ -z "$COMMIT" ]]; then
+    tag_re="^rhosdt-[0-9.]+__v[0-9.]+__opentelemetry-rhel9-operator$"
+    filter="like:rhosdt-${VERSION}"
+  else
+    tag_re="__g${COMMIT}$"
+    filter="like:__g${COMMIT}"
+  fi
   while :; do
-    resp=$(curl -sf "${API}?onlyActiveTags=true&filter_tag_name=like:rhosdt-${VERSION}&limit=100&page=${page}")
-    jq -c '.tags[]' <<<"$resp"
+    resp=$(curl -sf "${API}?onlyActiveTags=true&filter_tag_name=${filter}&limit=100&page=${page}")
+    matched=$(jq -c --arg v "$VERSION" --arg re "$tag_re" \
+      '[.tags[] | select(.name | startswith("rhosdt-" + $v + "__v")) | select(.name | test($re))]' <<<"$resp")
+    jq -c '.[]' <<<"$matched"
+    if [[ "$(jq 'length' <<<"$matched")" -eq 0 ]]; then
+      empty_streak=$((empty_streak + 1))
+      [[ -n "$COMMIT" || $empty_streak -lt 2 ]] || { echo "NOTE: stopped after ${page} pages (more available on Quay)" >&2; break; }
+    else
+      empty_streak=0
+    fi
     [[ "$(jq -r '.has_additional' <<<"$resp")" == "true" ]] || break
     page=$((page + 1))
   done
 }
 
 images_yaml=$(list_tags \
-  | jq -r --arg v "$VERSION" --arg c "$COMMIT" '
-      select(.name | startswith("rhosdt-" + $v + "__v"))
-      | select(.name | test(
-          if $c == "" then "^rhosdt-[0-9.]+__v[0-9.]+__opentelemetry-rhel9-operator$"
-          else "__g" + $c + "$" end))
-      | [.name, .manifest_digest, .last_modified] | @tsv' \
+  | jq -r '[.name, .manifest_digest, .last_modified] | @tsv' \
   | sort -u -t'	' -k1,1 \
   | sort -t_ -k3 -V \
   | while IFS=$'\t' read -r tag digest last_modified; do
