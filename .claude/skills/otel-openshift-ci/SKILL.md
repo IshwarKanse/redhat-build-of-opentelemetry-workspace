@@ -1,23 +1,30 @@
 ---
 name: otel-openshift-ci
-description: Use when working with OpenShift CI (Prow, ci-operator, app.ci) - reading the logs, artifacts, JUnit results or run history of a CI job or a pull request check, finding why a Prow job failed, or pulling an image from OpenShift CI, such as a promoted image (ocp/builder:rhel-9-golang-*, registry.ci.openshift.org, quay-proxy.ci.openshift.org), a pipeline image a job built in its ci-op namespace, or an OpenShift release payload and its component images.
+description: Use when working with OpenShift CI (Prow, ci-operator, app.ci, core-ci) - reading the logs, artifacts, JUnit results or run history of a CI job or a pull request check, finding why a Prow job failed, or pulling an image from OpenShift CI, such as a promoted image (ocp/builder:rhel-9-golang-*, registry.ci.openshift.org, quay-proxy.ci.openshift.org), a pipeline image a job built in its ci-op namespace, or an OpenShift release payload and its component images.
 ---
 
 # OpenShift CI job logs and images
 
 Reading the logs of OpenShift CI jobs and pulling CI images works the same for every repository in OpenShift CI; the references use the OpenTelemetry repositories as examples. Running the OpenTelemetry e2e matrix of a release and posting its results is `/otel-qe-ocp-ci-tests`.
 
-## Log in to app.ci
+## Log in to OpenShift CI
 
-The private QE deck and the CI registries (everything except the logs of public jobs, the pipeline images and released OpenShift payloads) need an OAuth token of the `app.ci` cluster (a ServiceAccount token does not work):
+OpenShift CI has two clusters to log in to, each with the user's own OAuth token (a ServiceAccount token does not work). The logs of public jobs, the pipeline images and released OpenShift payloads need neither.
 
-1. The user opens https://oauth-openshift.apps.ci.l2s4.p1.openshiftapps.com/oauth/token/request, signs in with Red Hat SSO and runs the `oc login` command it shows. The token is theirs: never ask for it or print it.
-2. `oc whoami` prints their user. When the current context is another cluster, add `--context <app.ci context>` (`oc config get-contexts -o name | grep api-ci-l2s4`) to every `oc whoami` below. A 401 or 403 later means the token expired: repeat step 1.
+| Cluster | Needed for | Token page | Its `oc` context name contains |
+|---|---|---|---|
+| `app.ci` | the CI registries `quay-proxy.ci.openshift.org` and `registry.ci.openshift.org`: promoted images and the release payloads CI keeps ([references/images.md](references/images.md)) | https://oauth-openshift.apps.ci.l2s4.p1.openshiftapps.com/oauth/token/request | `api-ci-l2s4` |
+| `core-ci` | Prow, since 2026-12-11: the private QE deck (the MCP server below) and gangway | https://oauth-openshift.apps.master.ci.devcluster.openshift.com/oauth/token/request | `api-master-ci-devcluster` |
 
-For pulling images, pass the token on stdin, so it stays out of `ps` and the shell history:
+1. The user opens the token page of the cluster, signs in with Red Hat SSO and runs the `oc login` command it shows. The tokens are theirs: never ask for one or print it.
+2. Each `oc login` makes its cluster the current context, so name the cluster on every `oc` command of this skill: `--context <context>`, with the context from `oc config get-contexts -o name | grep -m1 <the text in the table>`. `oc --context <context> whoami` prints their user. If other work relies on the previous current context, the user switches back with `oc config use-context <previous context>`.
+3. A 401 or 403 later means the token expired, or is a token of the other cluster: repeat step 1 for the cluster in the table.
+
+For pulling images, pass the app.ci token on stdin, so it stays out of `ps` and the shell history:
 
 ```bash
-oc whoami -t | podman login -u "$(oc whoami)" --password-stdin quay-proxy.ci.openshift.org
+APPCI=$(oc config get-contexts -o name | grep -m1 api-ci-l2s4) &&
+  oc --context "$APPCI" whoami -t | podman login -u "$(oc --context "$APPCI" whoami)" --password-stdin quay-proxy.ci.openshift.org
 ```
 
 ## The openshift-ci MCP server
@@ -38,9 +45,16 @@ claude mcp add --scope user openshift-ci -- ~/.local/bin/openshift-ci-mcp-darwin
 ```
 In Codex, they register the same command as an MCP server named `openshift-ci` in the Codex configuration. The server then appears in new sessions. With the Go route the first start compiles it (about 20 seconds, longer when Go downloads its toolchain) and can time out; the next session starts it from the build cache.
 
-**Private deck:** the server reads `OPENSHIFT_CI_TOKEN` when it starts. The user logs in to app.ci (above) and exports the token in the shell they start Claude Code or Codex from: `export OPENSHIFT_CI_TOKEN="$(oc whoami -t)"`. A 401 from a tool that names `OPENSHIFT_CI_TOKEN` means the token is missing or expired: they refresh the variable and restart the session (or the server). Public runs need no token.
+**v0.6.0 needs `PROW_DECKS`:** Prow moved from app.ci to core-ci on 2026-12-11, and v0.6.0 still has the old hosts of the decks built in, so all its Prow tools fail, for public runs too. Until a release with the new hosts exists, the user also sets `PROW_DECKS`, the JSON in [references/logs-and-artifacts.md](references/logs-and-artifacts.md) ("openshift-ci-mcp v0.6.0"). It holds no secret, so it can go into the registration: put `-e PROW_DECKS='<the JSON>'` between `openshift-ci` and `--` in the `claude mcp add` command above (in Codex, an `env` entry of the server), which also works when Claude Code is not started from a shell. A server already registered under that name makes `claude mcp add` stop with "already exists": remove it first with `claude mcp remove --scope user openshift-ci`. Exporting it in the shell they start Claude Code or Codex from works too.
 
-What the server cannot read: runs on `deck-internal-ci` (`origin-ci-private`), which this skill does not cover; the run-level files of a job while it runs (`get_prow_job_run` reports `state: running`, and each step's own directory appears as that step ends, references/logs-and-artifacts.md); and a whole file over 1 MiB, such as `ci-operator-step-graph.json` (use `failed_steps` of `get_prow_job_run`; `tail_lines` and `grep` work on larger files).
+**Private deck:** the server reads `OPENSHIFT_CI_TOKEN` when it starts. The user logs in to core-ci (above) and exports its token in the shell they start Claude Code or Codex from:
+```bash
+CORECI=$(oc config get-contexts -o name | grep -m1 api-master-ci-devcluster) &&
+  export OPENSHIFT_CI_TOKEN="$(oc --context "$CORECI" whoami -t)"
+```
+A 401 from a tool that names `OPENSHIFT_CI_TOKEN` means the token is missing, expired, or an app.ci token, which the deck rejects: they refresh the variable and restart the session (or the server). Public runs need no token.
+
+What the server cannot read: runs on the `origin-ci-private` deck (deck-internal), which this skill does not cover; the run-level files of a job while it runs (`get_prow_job_run` reports `state: running`, and each step's own directory appears as that step ends, references/logs-and-artifacts.md); and a whole file over 1 MiB, such as `ci-operator-step-graph.json` (use `failed_steps` of `get_prow_job_run`; `tail_lines` and `grep` work on larger files).
 
 ## Pick the reference
 
@@ -56,6 +70,8 @@ What the server cannot read: runs on `deck-internal-ci` (`origin-ci-private`), w
 | Mistake | Fix |
 |---|---|
 | Looking for a job on public Prow or in Sippy when its repository reports to a private deck | The host of the check's Details link on the PR tells which deck (references/logs-and-artifacts.md, "Where a job reports") |
+| A link from before 2026-12-11 names a host under `apps.ci.l2s4.p1.openshiftapps.com`, which answers 503 | Prow moved to core-ci. A link of the public or `qe-private-deck` bucket can go to the MCP tools as it is (with v0.6.0 only with `PROW_DECKS` set): they read the run from the current host. Otherwise swap the host for the one in the table of references/logs-and-artifacts.md |
+| The private deck or gangway rejects the token, while image pulls work | They take a core-ci token, the registries an app.ci one: log in to core-ci ("Log in to OpenShift CI") |
 | `registry.ci.openshift.org` answers `name unknown` for a promoted image | The image is only in QCI: pull it through `quay-proxy.ci.openshift.org` |
 | A component image of a nightly payload answers `not authorized` with the app.ci token | Nightly components are ART builds in `quay.io/openshift-release-dev/ocp-v4.0-art-dev`: use a quay.io pull secret with access to it, or a CI-built payload |
 | Pulling a pipeline image of a job that ended hours ago | Its `ci-op-*` namespace is gone, 1 hour after its last pod: rerun a job of the PR, or copy the image while the namespace exists |

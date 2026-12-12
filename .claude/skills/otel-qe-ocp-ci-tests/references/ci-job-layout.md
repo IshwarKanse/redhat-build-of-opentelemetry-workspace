@@ -25,17 +25,19 @@ To pull one of these images locally, see `/otel-openshift-ci` (`references/image
 
 ## Promoting the collector image
 
-Each branch has its own collector tag, `rhosdt-<version>`, and the operator config of the branch reads it; the only exception is `rhosdt-0.158` (`redhat-otel-collector`), a note that goes when its configs are removed. A new operator config reads the previous branch's tag until step 8 of `/otel-qe-prepare-ci` switches it. The `rhosdt-<version>` postsubmit of `openshift/redhat-opentelemetry-collector` (`branch-ci-openshift-redhat-opentelemetry-collector-rhosdt-<version>-images`) writes it, but only on a push to the collector branch. The collector config builds amd64 and arm64, so the tag is a manifest list once that postsubmit ran after the arm64 build was added; before that, the arm64 job fails at the collector pods. To run the postsubmit without a push, trigger it through gangway (`oc` logged in to `app.ci`, see `/otel-openshift-ci`):
+Each branch has its own collector tag, `rhosdt-<version>`, and the operator config of the branch reads it; the only exception is `rhosdt-0.158` (`redhat-otel-collector`), a note that goes when its configs are removed. A new operator config reads the previous branch's tag until step 8 of `/otel-qe-prepare-ci` switches it. The `rhosdt-<version>` postsubmit of `openshift/redhat-opentelemetry-collector` (`branch-ci-openshift-redhat-opentelemetry-collector-rhosdt-<version>-images`) writes it, but only on a push to the collector branch. The collector config builds amd64 and arm64, so the tag is a manifest list once that postsubmit ran after the arm64 build was added; before that, the arm64 job fails at the collector pods. To run the postsubmit without a push, trigger it through gangway with a core-ci token (`oc` logged in to `core-ci`, see `/otel-openshift-ci`; gangway's URL is in `references/logs-and-artifacts.md` of that skill, under the table):
 
 ```bash
 VERSION=<version>   # without the rhosdt- prefix
+GANGWAY=<gangway URL>
+CORECI=$(oc config get-contexts -o name | grep -m1 api-master-ci-devcluster) || echo 'No core-ci login: log in first'
 SHA=$(gh api repos/openshift/redhat-opentelemetry-collector/commits/rhosdt-${VERSION} -q .sha)
-printf 'Authorization: Bearer %s\n' "$(oc whoami -t)" | curl -s -X POST -H @- -H 'Content-Type: application/json' \
-  https://gangway-ci.apps.ci.l2s4.p1.openshiftapps.com/v1/executions \
+[ -n "$CORECI" ] && printf 'Authorization: Bearer %s\n' "$(oc --context "$CORECI" whoami -t)" | curl -s -X POST -H @- -H 'Content-Type: application/json' \
+  "${GANGWAY}/v1/executions" \
   -d "{\"job_name\":\"branch-ci-openshift-redhat-opentelemetry-collector-rhosdt-${VERSION}-images\",\"job_execution_type\":\"2\",\"refs\":{\"org\":\"openshift\",\"repo\":\"redhat-opentelemetry-collector\",\"base_ref\":\"rhosdt-${VERSION}\",\"base_sha\":\"${SHA}\"}}"
 ```
 
-The reply carries the execution id and the status `TRIGGERED`; gangway does not report progress. Follow the run with the `get_prow_job_history` tool of the openshift-ci MCP server (`/otel-openshift-ci`), job `branch-ci-openshift-redhat-opentelemetry-collector-rhosdt-${VERSION}-images` with `job_type: postsubmit` (for the first run on a new branch, an error that `latest-build.txt` does not exist means the run has not started uploading yet: try again in a minute): it takes about ten minutes, and `SUCCESS` means the image was promoted to its tag.
+The reply carries the execution id and the status `TRIGGERED`; gangway does not report progress. A login page in place of the reply means gangway rejected the token: an expired core-ci token, or an app.ci one. Follow the run with the `get_prow_job_history` tool of the openshift-ci MCP server (`/otel-openshift-ci`), job `branch-ci-openshift-redhat-opentelemetry-collector-rhosdt-${VERSION}-images` with `job_type: postsubmit` (for the first run on a new branch, an error that `latest-build.txt` does not exist means the run has not started uploading yet: try again in a minute): it takes about ten minutes, and `SUCCESS` means the image was promoted to its tag.
 
 ## The tests
 

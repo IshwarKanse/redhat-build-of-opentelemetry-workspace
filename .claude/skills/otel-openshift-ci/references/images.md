@@ -16,14 +16,14 @@ Images CI keeps under a stable name: the Go builder images that jobs use as thei
 
 Promoted images are stored in QCI, `quay.io/openshift/ci`, which takes its own robot credentials and refuses anonymous reads; `quay-proxy.ci.openshift.org` serves the same repository to anyone with an app.ci token.
 
-1. Log in to app.ci and then to quay-proxy with the token (SKILL.md, "Log in to app.ci", has both commands).
+1. Log in to app.ci and then to quay-proxy with the token (SKILL.md, "Log in to OpenShift CI", has both commands).
 2. Write `<namespace>/<name>:<tag>` as the QCI tag `<namespace>_<name>_<tag>` and pull it (add `--platform linux/amd64` on an Apple Silicon Mac for the amd64 image). The Go builder image of the OpenShift 5.0 branch, `ocp/builder:rhel-9-golang-1.26-openshift-5.0`:
    ```bash
    podman pull quay-proxy.ci.openshift.org/openshift/ci:ocp_builder_rhel-9-golang-1.26-openshift-5.0
    ```
    Dots stay as they are: `ocp/4.22:cli` is `openshift/ci:ocp_4.22_cli`.
 
-`registry.ci.openshift.org/<namespace>/<name>:<tag>` serves the same image (log in to it the same way) as long as the imagestream exists on app.ci, which `oc -n <namespace> get istag <name>:<tag>` shows. Some promoted images are only in QCI: `registry.ci.openshift.org/ci/redhat-opentelemetry-collector:redhat-otel-collector` answers `name unknown`, while `quay-proxy.ci.openshift.org/openshift/ci:ci_redhat-opentelemetry-collector_redhat-otel-collector` works. Prefer quay-proxy.
+`registry.ci.openshift.org/<namespace>/<name>:<tag>` serves the same image (log in to it the same way) as long as the imagestream exists on app.ci, which `oc --context <app.ci context> -n <namespace> get istag <name>:<tag>` shows. Some promoted images are only in QCI: `registry.ci.openshift.org/ci/redhat-opentelemetry-collector:redhat-otel-collector` answers `name unknown`, while `quay-proxy.ci.openshift.org/openshift/ci:ci_redhat-opentelemetry-collector_redhat-otel-collector` works. Prefer quay-proxy.
 
 ### Finding the name of an image
 
@@ -64,4 +64,4 @@ A release payload is the image that lists every component image of one OpenShift
 | Nightly (`4.22.0-0.nightly` stream), built by ART | `registry.ci.openshift.org/ocp/release:4.22.0-0.nightly-2026-10-28-171417` | the payload with the app.ci token; its components are in `quay.io/openshift-release-dev/ocp-v4.0-art-dev`, which refuses the app.ci token and needs a quay.io pull secret with access to that repository |
 | Released version | `quay.io/openshift-release-dev/ocp-release:4.22.20-x86_64` | the payload without a login |
 
-`oc adm release info <payload>` reads a payload: `--image-for=<component>` prints the pull spec of one component (e.g. `cli`), `--pullspecs` lists them all. It takes its registry logins from `-a <file>`; write one without Podman with `oc registry login --registry=registry.ci.openshift.org --to=<file>` (run it again with `--registry=quay-proxy.ci.openshift.org` for a CI payload).
+`oc adm release info <payload>` reads a payload: `--image-for=<component>` prints the pull spec of one component (e.g. `cli`), `--pullspecs` lists them all. It takes its registry logins from `-a <file>`; write one without Podman with `oc --context <app.ci context> registry login --registry=registry.ci.openshift.org --to=<file>` (run it again with `--registry=quay-proxy.ci.openshift.org` for a CI payload).

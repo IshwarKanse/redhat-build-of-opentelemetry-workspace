@@ -24,7 +24,7 @@ The two modes run in separate sessions, usually days apart: collection starts on
 
 1. The `gh` CLI must be authenticated.
 2. `yq` on the PATH (Step 2), and a clone of `release` in the workspace (or `gh api` access to it) to read the job list.
-3. For artifacts and job history: the openshift-ci MCP server, set up and logged in to the private deck as `/otel-openshift-ci` describes (if its tools are missing, ask the user to install it and wait). The results themselves come from GitHub and need no login.
+3. For artifacts and job history: the openshift-ci MCP server, set up and logged in to the private deck with the core-ci token as `/otel-openshift-ci` describes (if its tools are missing, ask the user to install it and wait). The results themselves come from GitHub and need no login.
 
 ## Steps
 
