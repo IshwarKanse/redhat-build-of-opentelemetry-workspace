@@ -7,8 +7,12 @@ Prow uploads the logs and artifacts of a job to a storage bucket chosen per repo
 | Bucket | Used by | Job pages (deck) | Files (gcsweb) | Login |
 |---|---|---|---|---|
 | `test-platform-results-public` | every repository not listed with another bucket, e.g. `openshift/redhat-opentelemetry-collector` | `https://prow.ci.openshift.org` | `https://gcs.ci.openshift.org/gcs/test-platform-results-public/` | none |
-| `qe-private-deck` | the repositories listed with `bucket: qe-private-deck`, e.g. `openshift/openshift-tests-private`, `openshift/verification-tests` and the Distributed Tracing repositories, and the `/pj-rehearse` runs of their jobs on `openshift/release` | `https://qe-private-deck-ci.apps.ci.l2s4.p1.openshiftapps.com` | `https://gcsweb-qe-private-deck-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/qe-private-deck/` | app.ci token (SKILL.md) |
-| `origin-ci-private` | the hidden jobs of the `openshift-priv` organization | `https://deck-internal-ci.apps.ci.l2s4.p1.openshiftapps.com` | `https://gcsweb-private-ci.apps.ci.l2s4.p1.openshiftapps.com/gcs/origin-ci-private/` | app.ci token |
+| `qe-private-deck` | the repositories listed with `bucket: qe-private-deck`, e.g. `openshift/openshift-tests-private`, `openshift/verification-tests` and the Distributed Tracing repositories, and the `/pj-rehearse` runs of their jobs on `openshift/release` | `https://qe-private-deck-ci.apps.master.ci.devcluster.openshift.com` | `https://gcsweb-qe-private-deck-ci.apps.master.ci.devcluster.openshift.com/gcs/qe-private-deck/` | core-ci token (SKILL.md) |
+| `origin-ci-private` | the hidden jobs of the `openshift-priv` organization | `https://deck-internal.ci.openshift.org` | `https://gcsweb-private-ci.apps.master.ci.devcluster.openshift.com/gcs/origin-ci-private/` | core-ci, presumably (not checked) |
+
+Gangway, the REST API that triggers a job (`/otel-qe-ocp-ci-tests`, references/ci-job-layout.md), is `https://gangway-ci.apps.master.ci.devcluster.openshift.com` and takes a core-ci token too.
+
+This table and gangway's line are where the skills name the deck, gcsweb and gangway hosts; the other files point here. Two other spots repeat some of them: the `PROW_DECKS` JSON below (while it is needed) and the core-ci token page in SKILL.md. Prow moved its decks, gcsweb and gangway from the `app.ci` cluster to `core-ci` on 2026-12-11 (`openshift/release` commit `66200cc62fe`, `openshift/ci-docs` PR 638). Their hosts before that ended in `apps.ci.l2s4.p1.openshiftapps.com` and no longer answer, though older links and notes still name them (`gcsweb-ci.`, `qe-private-deck-ci.`, `gcsweb-qe-private-deck-ci.`, `deck-internal-ci.`, `gcsweb-private-ci.`, `gangway-ci.`): the same path works on the host above. The core-ci hosts are route names of the cluster and may later get stable `*.ci.openshift.org` names; then this table and those two spots change.
 
 The openshift-ci MCP server reads the first two rows; `origin-ci-private` is listed only so its links can be recognized, and this skill does not read it.
 
@@ -17,6 +21,14 @@ The Distributed Tracing jobs report to `qe-private-deck` so that only authorized
 The Details link of a check on the PR (`gh pr checks {PR} --repo {org}/{repo}`) is the Spyglass page of the run: its host tells which row applies, and its last path element is the build ID. The private runs are not on public Prow or in Sippy.
 
 The public bucket is `test-platform-results-public` since 2026-09-15. Links into the older `test-platform-results` bucket open a page that says the artifacts were "archived to a private bucket"; its Artifacts link is an SSO-protected page for a browser, which refuses the app.ci token. Use the `test-platform-results-public` form of the same path: the runs since then are there.
+
+### openshift-ci-mcp v0.6.0
+
+v0.6.0 has the app.ci hosts built in. Until a release with the hosts above exists, the user exports this before starting Claude Code or Codex (SKILL.md, "The openshift-ci MCP server"). It replaces the two built-in decks with the hosts of the table, and keeps the old hosts so that links to them still resolve; the token is sent only to the deck and gcsweb hosts of `qe-private`.
+
+```bash
+export PROW_DECKS='[{"name":"public","deck_url":"https://prow.ci.openshift.org","gcsweb_url":"https://gcs.ci.openshift.org","buckets":["test-platform-results-public"],"bucket_aliases":["test-platform-results"],"extra_hosts":["gcsweb-ci.apps.master.ci.devcluster.openshift.com","gcsweb-ci.apps.ci.l2s4.p1.openshiftapps.com","storage.googleapis.com"]},{"name":"qe-private","deck_url":"https://qe-private-deck-ci.apps.master.ci.devcluster.openshift.com","gcsweb_url":"https://gcsweb-qe-private-deck-ci.apps.master.ci.devcluster.openshift.com","buckets":["qe-private-deck"],"extra_hosts":["qe-private-deck-ci.apps.ci.l2s4.p1.openshiftapps.com","gcsweb-qe-private-deck-ci.apps.ci.l2s4.p1.openshiftapps.com"],"token_env":"OPENSHIFT_CI_TOKEN"}]'
+```
 
 ## Reading with the openshift-ci MCP server
 
@@ -35,9 +47,9 @@ Limits of the content tool: it returns the last 200 lines unless told otherwise,
 
 ## The files of a run
 
-A run's path is `pr-logs/pull/{org}_{repo}/{pr-number}/{job-name}/{build-id}` for a presubmit, and `logs/{job-name}/{build-id}` for a postsubmit or periodic (the path of a run is always the one in its Details or job-history link; prefer that over building it). For `openshift/origin` the `{org}_{repo}` part is left out, and a batch run (several PRs tested together before a merge) has `batch` in place of the PR number. Its files are at `{gcsweb}/{path}/` and its Spyglass page at `{deck}/view/gs/{bucket}/{path}`. Example, the Spyglass page of the `e2e-pre-merge` job of the operator's product branch on PR 747:
+A run's path is `pr-logs/pull/{org}_{repo}/{pr-number}/{job-name}/{build-id}` for a presubmit, and `logs/{job-name}/{build-id}` for a postsubmit or periodic (the path of a run is always the one in its Details or job-history link; prefer that over building it). For `openshift/origin` the `{org}_{repo}` part is left out, and a batch run (several PRs tested together before a merge) has `batch` in place of the PR number. Its files are at `{gcsweb}/{path}/` and its Spyglass page at `{deck}/view/gs/{bucket}/{path}`. Example, the Spyglass page of the `e2e-pre-merge` job of the operator's product branch on PR 747, with `{deck}` the deck of `qe-private-deck` in the table above:
 ```
-https://qe-private-deck-ci.apps.ci.l2s4.p1.openshiftapps.com/view/gs/qe-private-deck/pr-logs/pull/openshift_open-telemetry-opentelemetry-operator/747/pull-ci-openshift-open-telemetry-opentelemetry-operator-rhosdt-0.158-art-build-e2e-pre-merge/2120450495439966208
+{deck}/view/gs/qe-private-deck/pr-logs/pull/openshift_open-telemetry-opentelemetry-operator/747/pull-ci-openshift-open-telemetry-opentelemetry-operator-rhosdt-0.158-art-build-e2e-pre-merge/2120450495439966208
 ```
 
 - `{org}_{repo}`: `openshift_open-telemetry-opentelemetry-operator`; `openshift_release` for a `/pj-rehearse` run on a release PR, where the job name carries the `rehearse-{release-pr}-` prefix.
