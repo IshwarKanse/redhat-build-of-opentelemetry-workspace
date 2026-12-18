@@ -10,7 +10,7 @@ Cross-repo workspace for Red Hat build of OpenTelemetry — shared specs, routin
 | [opentelemetry-collector-contrib](https://github.com/open-telemetry/opentelemetry-collector-contrib) | Collector contrib with all components                                 |
 | [redhat-opentelemetry-collector](https://github.com/openshift/redhat-opentelemetry-collector) | Red Hat distribution of the collector. Downstream productization repository  |
 | [opentelemetry-operator](https://github.com/open-telemetry/opentelemetry-operator)                   | Kubernetes operator                                                   |
-| [open-telemetry-opentelemetry-operator](https://github.com/openshift/open-telemetry-opentelemetry-operator) | Product/downstream fork of the operator, holds `rhosdt-x.y`. Downstream productization repository |
+| [open-telemetry-opentelemetry-operator](https://github.com/openshift/open-telemetry-opentelemetry-operator) | Product/downstream fork of the operator, holds `rhosdt-x.y` and the collector component tests in tests/e2e-otel. Downstream productization repository |
 | [ocp-build-data](https://github.com/openshift-eng/ocp-build-data)                                   | ART configuration for product builds, uses `rhosdt-x.y` branches which match upstream operator version |
 | [konflux-release-data](https://gitlab.cee.redhat.com/releng/konflux-release-data)                    | Konflux configuration repository in `tenants-config/cluster/kflux-ocp-p01/tenants/art-rhosdt-tenant`, including the integration test scenarios |
 | [art-opentelemetry](https://gitlab.cee.redhat.com/distributed-tracing/art-opentelemetry)             | ART release automation for OpenTelemetry                            |
@@ -18,7 +18,7 @@ Cross-repo workspace for Red Hat build of OpenTelemetry — shared specs, routin
 | [distributed-tracing-console-plugin](https://github.com/openshift/distributed-tracing-console-plugin) | OpenShift console plugin for distributed tracing                      |
 | [logging-view-plugin](https://github.com/openshift/logging-view-plugin)                              | OpenShift console plugin for logging view                             |
 | [multicluster-observability-addon](https://github.com/stolostron/multicluster-observability-addon)   | Multi-cluster observability addon for ACM, includes OpenTelemetry     |
-| [distributed-tracing-qe](https://github.com/openshift/distributed-tracing-qe)                        | Additional product tests in tests/e2e-otel and the Konflux integration test pipelines in konflux/integration-tests |
+| [distributed-tracing-qe](https://github.com/openshift/distributed-tracing-qe)                        | Additional product tests (UI, disconnected, SDL, perf/scale) and the Konflux integration test pipelines in konflux/integration-tests |
 | [release](https://github.com/openshift/release) | OpenShift CI jobs (pre-merge e2e matrix, upstream presubmits) in ci-operator/config/openshift/open-telemetry-opentelemetry-operator |
 
 ## Setup

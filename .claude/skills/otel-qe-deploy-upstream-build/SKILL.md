@@ -44,7 +44,7 @@ cd /tmp && operator-sdk run bundle $BUNDLE_IMG \
    ```bash
    git clone git@github.com:open-telemetry/opentelemetry-operator.git && cd opentelemetry-operator
    ```
-2. Clone additional OTEL component tests: `git clone https://github.com/openshift/distributed-tracing-qe.git /tmp/distributed-tracing-qe && mv /tmp/distributed-tracing-qe/tests/e2e-otel ./tests`
+2. Add the OTEL collector component tests, which live on `main` of the operator fork: `git clone --depth 1 https://github.com/openshift/open-telemetry-opentelemetry-operator.git /tmp/otel-fork && rm -rf tests/e2e-otel && cp -R /tmp/otel-fork/tests/e2e-otel ./tests/`
 3. Enable user workload monitoring: `oc apply -f tests/e2e-openshift/otlp-metrics-traces/01-workload-monitoring.yaml`
 4. Create ScrapeConfig CRD: `kubectl create -f https://raw.githubusercontent.com/prometheus-operator/prometheus-operator/main/example/prometheus-operator-crd/monitoring.coreos.com_scrapeconfigs.yaml`
 5. Label worker nodes: `oc get nodes -l node-role.kubernetes.io/worker -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}' | xargs -I {} oc label nodes {} ingress-ready=true`
