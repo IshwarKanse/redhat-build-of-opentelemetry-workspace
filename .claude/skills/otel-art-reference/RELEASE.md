@@ -31,6 +31,8 @@ The Konflux integration tests must pass on the FBC builds to release. They run i
 ./check-its.sh "$(sed -n "s/^pullspecs: *'\(.*\)'$/\1/p" fbc-images.yaml)" > its.yaml
 ```
 
+The e2e pipeline reruns a few failed tests before it fails (TRACING-7123). For each e2e run, `its.yaml` shows `flaky_tests` (failed, then passed on a rerun) and `failing_tests` (never passed), and the flaky tests are listed on stderr. They are `unknown` when the TaskRun cannot be read, live or in KubeArchive. `failing_tests` can also hold `<report>:unreported-failure` (chainsaw failed a test that its report does not list) or `step:exit-<code>` (the step stopped with no failed test listed), and a list that ends with `...` was cut by the pipeline to fit the result size. A passed run with flaky tests can be released.
+
 By default this lists the latest FBC builds. To get FBCs of a specific commit, pass the upstream source commit SHA from `openshift/open-telemetry-opentelemetry-operator` as the second argument:
 
 ```bash

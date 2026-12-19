@@ -110,7 +110,7 @@ The images are multi-arch. Pin by digest (`image_by_digest`) for CI and for repr
 
 ## Integration tests
 
-Konflux integration tests run on every FBC build in `art-rhosdt-tenant`. Where they are defined and how to check the results of the FBC images you release: [RELEASE.md](RELEASE.md#release-checks) and [check-its.sh](check-its.sh).
+Konflux integration tests run on every FBC build in `art-rhosdt-tenant`. Where they are defined and how to check the results of the FBC images you release: [RELEASE.md](RELEASE.md#release-checks) and [check-its.sh](check-its.sh), which also lists the flaky and failing tests of the e2e runs.
 
 ## Release Process
 
