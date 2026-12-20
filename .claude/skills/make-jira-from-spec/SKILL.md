@@ -205,7 +205,9 @@ Use `mcp__atlassian__createJiraIssue` with:
 - `summary`: `{summary}`
 - `description`: `{markdown description with AC}`
 - `parent`: `{parent key}` — links the item to its parent at
-  creation, so no separate link step is needed
+  creation, so no separate link step is needed. Required
+  for a Story: its Epic. A new Epic takes its Feature
+  (Step 3b); a sibling Epic follows Step 8c.
 
 Do NOT transition created items. Leave every Epic and Story
 in its initial status, **New** — the TRACING workflows have
@@ -321,6 +323,8 @@ Story TRACING-1002 estimated at 8 SP — splitting:
 | 2 | {sub-story 2}              | TRACING-2001 |
 | 3 | {sub-story 3}              | TRACING-2002 (new Epic) |
 
+New Epic TRACING-2002 parent: {the key Step 8c will set, or none}
+
 Options:
   approve — create the split
   revise  — tell me what to change
@@ -331,7 +335,9 @@ Options:
 ### 8c. Execute the split
 
 1. Create new Epic (if proposed) via
-   `mcp__atlassian__createJiraIssue`
+   `mcp__atlassian__createJiraIssue`, as a sibling of the
+   original Epic: `parent` is the original Epic's parent,
+   left out when it has none or it is a Feature Request
 2. Create the smaller stories via
    `mcp__atlassian__createJiraIssue` — same as Step 6, with
    no transition
@@ -368,7 +374,8 @@ Spec sources:
   Jira issues without explicit user approval (Step 5, Step
   8b).
 - **Parent is required** — always ask if not provided. Do
-  not create orphan stories.
+  not create orphan stories. Only a sibling Epic (Step 8)
+  may be created without one.
 - **Scoped search only** — when searching for existing
   items, only look at children of the user-provided parent.
   Do not search the entire project.
