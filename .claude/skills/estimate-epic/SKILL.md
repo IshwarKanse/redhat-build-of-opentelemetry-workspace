@@ -13,7 +13,7 @@ argument-hint: "[TRACING-1234 ...] (omit to size all unsized Epics)"
 
 ## Dependencies
 
-- **`atlassian` plugin** (Atlassian MCP server, install from the `claude-plugins-official` marketplace) — provides the `mcp__atlassian__*` tools this skill uses to query and edit Jira issues. If it isn't installed or authenticated, tell the user and pause rather than guessing at story points without Jira access.
+- **Atlassian MCP server** — the `atlassian` plugin (from the `claude-plugins-official` marketplace) or the claude.ai Atlassian connector. Either provides the Jira tools this skill names as `mcp__atlassian__*`: the prefix differs by install, the tool name after it is the same. If neither is connected, tell the user and pause rather than guessing at story points without Jira access.
 
 ## Overview
 
@@ -59,16 +59,18 @@ If the result exceeds 5, warn the user that the Epic should probably be split.
 
 **If arguments provided:** Extract all `TRACING-XXXX` keys from the arguments.
 
-**If no arguments:** Query Jira for all unsized open Epics:
-```
-project = TRACING AND issuetype = Epic AND resolution = Unresolved AND "Story Points" is EMPTY
-```
+**If no arguments:** Query Jira for all unsized open Epics. Use `mcp__atlassian__searchJiraIssuesUsingJql` with:
+- `cloudId`: `redhat.atlassian.net`
+- `jql`: `project = TRACING AND issuetype = Epic AND resolution = Unresolved AND "Story Points" is EMPTY`
+
+List the Epics found and wait for the user to confirm before setting story points on them: most belong to other people.
 
 ### Step 2: For each Epic
 
 #### 2a. Fetch child issues and their story points
 
 Use `mcp__atlassian__searchJiraIssuesUsingJql` with:
+- `cloudId`: `redhat.atlassian.net`
 - `jql`: `"Epic Link" = TRACING-XXXX OR parent = TRACING-XXXX`
 - `fields`: `["summary", "customfield_10028", "issuetype"]`
 - `maxResults`: 100
@@ -83,10 +85,12 @@ If more than 100 children, paginate.
 
 #### 2c. Set story points on the Epic
 
+Read the Epic's current value first: `mcp__atlassian__getJiraIssue` with `cloudId`: `redhat.atlassian.net`, `issueIdOrKey`: the Epic key and `fields`: `["summary", "customfield_10028"]`. If story points are already set to a different value, tell the user the old and the new value and ask before overwriting.
+
 Use `mcp__atlassian__editJiraIssue` with:
 - `cloudId`: `redhat.atlassian.net`
 - `issueIdOrKey`: the Epic key
-- `fields`: `{"customfield_10028": <epic_sp>}`
+- `fields`: set `customfield_10028` to `<epic_sp>`
 
 ### Step 3: Report to user
 

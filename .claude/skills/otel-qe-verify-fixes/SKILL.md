@@ -9,7 +9,7 @@ Verify that CVE and bug fixes listed in a release payload are actually fixed.
 
 ## Dependencies
 
-- **`atlassian` plugin** (Atlassian MCP server, install from the `claude-plugins-official` marketplace) — required for looking up Jira issues and posting verification results/comments back to Jira. If it isn't installed or authenticated, tell the user and pause rather than skipping the Jira steps silently.
+- **Atlassian MCP server** — the `atlassian` plugin (from the `claude-plugins-official` marketplace) or the claude.ai Atlassian connector — required for looking up Jira issues and posting verification results/comments back to Jira. If it isn't installed or authenticated, tell the user and pause rather than skipping the Jira steps silently.
 
 ## Steps
 
@@ -26,10 +26,10 @@ Verify that CVE and bug fixes listed in a release payload are actually fixed.
    - Fixed issues listed under `spec.data.releaseNotes.issues.fixed`
 
 5. **For each bug fix**:
-   - Look up the Jira issue (via the `atlassian` plugin's `getJiraIssue`, `cloudId: redhat.atlassian.net`) to understand what was fixed
+   - Look up the Jira issue (via the Atlassian MCP server's `getJiraIssue`, `cloudId: redhat.atlassian.net`) to understand what was fixed
    - Check the linked PR/commit to confirm the fix is included
    - Verify the fix on the cluster when a test cluster is available (e.g. by deploying the operator and testing the specific scenario described in the bug)
-   - Update the Jira issue with verification results (via `addCommentToJiraIssue`/`editJiraIssue`)
+   - Update the Jira issue with verification results (via `addOrEditJiraIssueComment`/`editJiraIssue`)
 
 6. **For each CVE**:
    - Use the `/otel-cve-resolver` skill to look up the CVE details

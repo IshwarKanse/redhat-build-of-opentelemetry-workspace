@@ -28,8 +28,12 @@ estimates and risk-assesses every item.
 | SP field | `customfield_10028` |
 | Risk Score field | `customfield_10976` |
 | Max story points | 5 (split if above) |
-| CLI tool | `acli` (load `/jira:jira` for reference) |
-| Custom field writes | Jira REST API with `$JIRA_USER` and `$JIRA_TOKEN` |
+| Jira tools | Atlassian MCP server (`mcp__atlassian__*`) |
+| Cloud ID | `redhat.atlassian.net` |
+
+## Dependencies
+
+- **Atlassian MCP server** — the `atlassian` plugin (from the `claude-plugins-official` marketplace) or the claude.ai Atlassian connector. Either provides the Jira tools this skill names as `mcp__atlassian__*`: the prefix differs by install, the tool name after it is the same. If neither is connected, tell the user and pause rather than proposing Jira changes without Jira access.
 
 ## Invocation
 
@@ -122,11 +126,10 @@ spec changes (handled in Step 6).
 The Feature may need its description updated, but Stories
 cannot be created directly under a Feature — they need an
 Epic parent. Search the Feature's existing children for a
-matching Epic:
-
-```bash
-acli jira workitem search --jql 'parent = TRACING-XXXX AND issuetype = Epic AND resolution = Unresolved' --json
-```
+matching Epic. Use `mcp__atlassian__searchJiraIssuesUsingJql`
+with:
+- `cloudId`: `redhat.atlassian.net`
+- `jql`: `parent = TRACING-XXXX AND issuetype = Epic AND resolution = Unresolved`
 
 - If an existing Epic fits → propose it as the parent
 - If no Epic fits → ask the user which Epic to use or
@@ -144,11 +147,12 @@ proceed without a parent Epic confirmed by the user.
 
 ## Step 4: Search Existing Jira Items
 
-Query children of the user-provided parent only:
+Query children of the user-provided parent only. Use
+`mcp__atlassian__searchJiraIssuesUsingJql` with:
+- `cloudId`: `redhat.atlassian.net`
+- `jql`: `parent = TRACING-XXXX OR "Epic Link" = TRACING-XXXX`
 
-```bash
-acli jira workitem search --jql 'parent = TRACING-XXXX OR "Epic Link" = TRACING-XXXX' --json
-```
+Paginate until the last page, so no existing child is missed.
 
 Match existing items against the proposed work breakdown:
 - Items that already cover proposed work → mark for update
@@ -194,37 +198,29 @@ approval.
 Create Epics first, then Stories (so Stories can reference
 their parent Epic).
 
-```bash
-acli jira workitem create \
-  --project "TRACING" \
-  --type "{Epic | Story}" \
-  --summary "{summary}" \
-  --description "{markdown description with AC}"
-```
+Use `mcp__atlassian__createJiraIssue` with:
+- `cloudId`: `redhat.atlassian.net`
+- `projectKey`: `TRACING`
+- `issueType`: `Epic` or `Story`
+- `summary`: `{summary}`
+- `description`: `{markdown description with AC}`
+- `parent`: `{parent key}` — links the item to its parent at
+  creation, so no separate link step is needed
 
-After creating the item, link it to its parent Epic:
-
-```bash
-acli jira workitem link create --out "{newly created key}" --in "{parent key}" --type "Epic"
-```
-
-Immediately after creating each item, transition it from
-**New** to **Refinement** (transition ID `31`):
-
-```bash
-acli jira workitem transition --key "{newly created key}" --status "Refinement"
-```
-
-This applies to every created Epic and Story. Do not leave
-any item in New status.
+Do NOT transition created items. Leave every Epic and Story
+in its initial status, **New** — the TRACING workflows have
+no Refinement status, and a transition ID means a different
+status on a Story than on an Epic.
 
 ### Updating items
 
-Fetch the current description first, then merge changes:
-
-```bash
-acli jira workitem edit --key "TRACING-XXXX" --description "{updated description}"
-```
+Fetch the current description with
+`mcp__atlassian__getJiraIssue` first, merge the changes into
+it, then write it back with `mcp__atlassian__editJiraIssue`
+(`issueIdOrKey`: `TRACING-XXXX`). Write it back in the format
+the fetch returned it in: pass `contentFormat: html` when the
+body came back as HTML, so panels, mentions and media are
+not lost.
 
 Preserve any content in the existing description that is not
 being replaced. Append new AC, update changed sections, do
@@ -283,7 +279,10 @@ Invoke `/estimate-story` with all story keys:
 /estimate-story TRACING-1001 TRACING-1002 TRACING-1003
 ```
 
-Invoke `/estimate-risk` with all story keys:
+Invoke `/estimate-risk` with all story keys. This skill is
+not part of this repo: if it is not installed, do not score
+risk yourself, skip risk
+assessment and say so in the Step 9 report.
 ```
 /estimate-risk TRACING-1001 TRACING-1002 TRACING-1003
 ```
@@ -331,15 +330,16 @@ Options:
 
 ### 8c. Execute the split
 
-1. Create new Epic (if proposed) via `acli jira workitem create`
-2. Create the smaller stories via `acli jira workitem create`
-3. Transition every newly created item to **Refinement**
-   — same as Step 6
-4. Close or update the original oversized story — add a
+1. Create new Epic (if proposed) via
+   `mcp__atlassian__createJiraIssue`
+2. Create the smaller stories via
+   `mcp__atlassian__createJiraIssue` — same as Step 6, with
+   no transition
+3. Close or update the original oversized story — add a
    comment noting it was split, link to the new stories
-5. Re-run `/estimate-story` and `/estimate-risk` on the new
+4. Re-run `/estimate-story` and, if installed, `/estimate-risk` on the new
    stories
-6. Re-run `/estimate-epic` on all affected Epics
+5. Re-run `/estimate-epic` on all affected Epics
 
 ## Step 9: Report
 
@@ -382,6 +382,5 @@ Spec sources:
   source spec file.
 - **No invented requirements** — only create work items for
   scope that exists in the spec. Do not expand scope.
-- **Custom field writes** — `acli` does not support custom
-  fields; use Jira REST API with `$JIRA_USER` and
-  `$JIRA_TOKEN` for fields like story points and risk score.
+- **Custom field writes** — set fields like story points
+  and risk score with `mcp__atlassian__editJiraIssue`.

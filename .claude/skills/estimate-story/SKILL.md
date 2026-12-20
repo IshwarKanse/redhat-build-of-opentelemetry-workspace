@@ -24,7 +24,7 @@ You MUST read this file before estimating. It contains:
 
 ## Dependencies
 
-- **`atlassian` plugin** (Atlassian MCP server, install from the `claude-plugins-official` marketplace) — provides the `mcp__atlassian__*` tools this skill uses to fetch and edit Jira issues. If it isn't installed or authenticated, tell the user and pause rather than guessing at story points without Jira access.
+- **Atlassian MCP server** — the `atlassian` plugin (from the `claude-plugins-official` marketplace) or the claude.ai Atlassian connector. Either provides the Jira tools this skill names as `mcp__atlassian__*`: the prefix differs by install, the tool name after it is the same. If neither is connected, tell the user and pause rather than guessing at story points without Jira access.
 
 ## Overview
 
@@ -62,6 +62,7 @@ provided, ask the user for story key(s).
 Use `mcp__atlassian__getJiraIssue` with:
 - `cloudId`: `redhat.atlassian.net`
 - `issueIdOrKey`: the story key
+- `fields`: `["summary", "description", "components", "labels", "customfield_10028"]` (the default view leaves out story points)
 - `responseContentFormat`: `markdown`
 
 Extract: summary, description, components, labels, current story points value.
@@ -98,11 +99,11 @@ Using the rubric you read in Step 1:
 Use `mcp__atlassian__editJiraIssue` with:
 - `cloudId`: `redhat.atlassian.net`
 - `issueIdOrKey`: the story key
-- `fields`: `{"customfield_10028": <estimated_points>}`
+- `fields`: set `customfield_10028` to `<estimated_points>`
 
 #### 3d. Append estimation note to description
 
-Use `mcp__atlassian__editJiraIssue` to update the description.
+Use `mcp__atlassian__editJiraIssue` to update the description. Pass `contentFormat` equal to the `appliedContentFormat` the fetch reported: when the body came back as HTML, pass `html` and write the note as HTML too (`<hr><p><strong>AI Estimate:</strong> X SP (confidence: ...)</p>`), so panels, mentions and media are not lost.
 Fetch the current description first, then append at the bottom:
 
 ```
@@ -110,10 +111,9 @@ Fetch the current description first, then append at the bottom:
 **AI Estimate:** X SP (confidence: high/medium/low)
 ```
 
-Use `contentFormat: "markdown"` for the edit.
-
-If the description already has an `**AI Estimate:**` line, replace it rather
-than adding a duplicate.
+If the description already has an `AI Estimate:` line (`**AI Estimate:**` in
+markdown, `<strong>AI Estimate:</strong>` in HTML), replace it rather than
+adding a duplicate.
 
 ### Step 4: Report to user
 
